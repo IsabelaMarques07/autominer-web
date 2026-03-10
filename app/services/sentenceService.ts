@@ -1,4 +1,5 @@
 import { MinedSentence, MiningPayload, ExportData } from "@/app/types";
+import { Package, Deck, Note, Model, Field, Card } from 'anki-apkg-generator';
 
 /**
  * Serviço de comunicação com a API backend do AutoMiner
@@ -46,17 +47,93 @@ export class SentenceService {
    * @param data Array de dados prontos para exportação
    * @throws Error se a requisição falhar
    */
-  async exportToAnki(data: ExportData[]): Promise<void> {
-    const response = await fetch(`${this.baseUrl}/generate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
-    });
 
-    if (!response.ok) {
-      throw new Error(`Erro na exportação: ${response.status} ${response.statusText}`);
-    }
+// Se estiver usando a Opção B do import acima:
+
+async exportToAnki(data: ExportData[]): Promise<void> {
+  try {
+    console.log("Dados recebidos para exportação:", data); // O seu print aqui
+  console.log("Quantidade de itens:", data.length);
+    // 1. Configurar o Modelo do Cartão (CSS e Templates)
+    const card = new Card();
+    card.setCss(' .card { font-family: arial; font-size: 20px; text-align: center; color: black; background-color: white; }')
+        .setTemplates([
+          {
+            name: 'Card 1',
+            qfmt: '{{Question}}',
+            afmt: '{{FrontSide}}<hr id="answer">{{Answer}}',
+          },
+        ]);
+
+    const model = new Model(card);
+    model.setName('_')
+    .setSticky(true)
+         .setFields([
+           new Field('Question').setOrd(0),
+           new Field('Answer').setOrd(1)
+         ]);
+
+    // 2. Criar o Deck com um ID único para evitar sobreposição
+const deck = new Deck('1', 'My English Mining Deck');
+
+  // 3. Adicionar as Notas
+  data.forEach((item, index) => {
+    const highlightedSentence = item.fullSentence.replace(
+      new RegExp(`(${item.wordToMine})`, 'gi'),
+      '<b style="color: #007bff;">$1</b>'
+    );
+
+    const note = new Note(model);
+    note.setName(Date.now().toString() + '_' + index); // ID único para cada nota
+    
+    // 1. Gerar um timestamp único para esta nota específica
+    const uniqueId = Date.now() + index;
+
+    // 2. Adicionar o ID invisível no verso (Answer)
+    // O Anki ignora a tag <span style="display:none"> na exibição, 
+    // mas a usa para diferenciar as notas na importação.
+    const backsideWithId = `${item.selectedDef || "Sem definição"}`;
+
+    note.setFieldsValue([
+      highlightedSentence,
+      backsideWithId
+    ]);
+
+    // 3. Garantir que a nota tenha o ID único no objeto
+    (note as any).id = uniqueId;
+
+    //note.setTags([`mining_${uniqueId}`]);
+    deck.addNote(note);
+    console.log(deck);
+  });
+
+    // 4. Gerar o Pacote
+    const pkg = new Package(deck);
+    
+    // Diferente do exemplo de Node.js, no Browser geramos um Blob/Buffer
+    const zip: any = await pkg.writeToFile(); 
+
+    // 5. Disparar o Download no Navegador
+    const blob = new Blob([zip], { type: 'application/apkg' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    
+    const fileName = data.length === 1 ? `${data[0].wordToMine}.apkg` : 'anki_export.apkg';
+    
+    link.href = url;
+    link.setAttribute('download', fileName);
+    document.body.appendChild(link);
+    link.click();
+    
+    // Limpeza
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+
+  } catch (error) {
+    console.error("Erro na exportação com anki-apkg-generator:", error);
+    throw new Error("Falha ao gerar o arquivo .apkg. Verifique o console.");
   }
+}
 }
 
 /** Instância singleton padrão do serviço */
