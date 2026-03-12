@@ -8,7 +8,7 @@
 /**
  * Representa uma sentença processada pela API do backend.
  * Contém a frase completa, a palavra selecionada para mineração
- * e as definições encontradas no dicionário.
+ * e as definições encontradas no Cambridge Dictionary.
  */
 export interface MinedSentence {
   /** Frase completa fornecida pelo usuário */
@@ -17,6 +17,8 @@ export interface MinedSentence {
   wordToMine: string;
   /** Lista de definições encontradas no Cambridge Dictionary */
   definition: string[] | null;
+  /** Lista de URLs de imagens para ilustrar o significado */
+  imageMeaningUrl: string[] | null;
 }
 
 /**
@@ -43,13 +45,20 @@ export type SelectedWordsMap = Record<number, SelectedWord>;
 export type SelectedDefinitionsMap = Record<number, number>;
 
 /**
+ * Mapa de imagens selecionadas por resultado.
+ * A chave é o índice do resultado, o valor é o array de índices das imagens escolhidas.
+ */
+export type SelectedImagesMap = Record<number, number[]>;
+
+/**
  * Dados finais prontos para exportação ao Anki.
- * Contém a sentença, palavra e definição selecionada.
+ * Contém a sentença, palavra, definição selecionada e imagens.
  */
 export interface ExportData {
   fullSentence: string;
   wordToMine: string;
   selectedDef: string | null;
+  selectedImages: string[] | null;
 }
 
 /**
@@ -69,4 +78,18 @@ export interface ProcessedSentence {
   text: string;
   /** Palavras da frase (ainda com pontuação) */
   words: string[];
+}
+
+/**
+ * Representa um card exportado no histórico.
+ */
+export interface ExportedCard {
+  /** ID único do card exportado */
+  id: string;
+  /** Data e hora da exportação */
+  exportedAt: Date;
+  /** Nome do deck onde foi exportado */
+  deckName: string;
+  /** Dados do card */
+  card: ExportData;
 }

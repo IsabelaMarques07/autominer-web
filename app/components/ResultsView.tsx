@@ -1,26 +1,31 @@
 "use client";
 
-import { MinedSentence } from "@/app/types";
+import { MinedSentence, SelectedImagesMap } from "@/app/types";
 import { DefinitionSelector } from "./DefinitionSelector";
+import { ImageSelector } from "./ImageSelector";
 
 /**
  * Componente ResultsView
  * 
  * Exibe os resultados da mineração com as definições encontradas.
- * Permite ao usuário selecionar qual definição deseja usar.
+ * Permite ao usuário selecionar qual definição e imagens deseja usar.
  */
 
 interface ResultsViewProps {
   results: MinedSentence[];
   selectedDefinitions: Record<number, number>;
+  selectedImages: SelectedImagesMap;
   onDefinitionSelect: (resultIdx: number, defIdx: number) => void;
+  onToggleImage: (resultIdx: number, imageIdx: number) => void;
   onNewMining: () => void;
 }
 
 export function ResultsView({
   results,
   selectedDefinitions,
+  selectedImages,
   onDefinitionSelect,
+  onToggleImage,
   onNewMining,
 }: ResultsViewProps) {
   return (
@@ -54,6 +59,13 @@ export function ResultsView({
             definitions={result.definition}
             selectedIndex={selectedDefinitions[idx]}
             onSelect={(defIdx: number) => onDefinitionSelect(idx, defIdx)}
+          />
+          
+          <ImageSelector
+            images={result.imageMeaningUrl || []}
+            selectedImages={selectedImages[idx] || []}
+            onToggleImage={(imageIdx: number) => onToggleImage(idx, imageIdx)}
+            resultIndex={idx}
           />
         </div>
       ))}

@@ -7,6 +7,9 @@ import {
   SentenceList,
   ResultsView,
   ExportPanel,
+  CardPreview,
+  ExportModal,
+  ExportHistory,
   SelectedWordsPanel,
   LoadingOverlay,
 } from "@/app/components";
@@ -32,6 +35,10 @@ export default function Page() {
     isLoading,
     results,
     selectedDefinitions,
+    selectedImages,
+    showPreview,
+    showExportModal,
+    exportHistory,
     
     // Estados computados
     hasResults,
@@ -43,7 +50,13 @@ export default function Page() {
     selectWord,
     sendToBackend,
     selectDefinition,
-    exportToAnki,
+    toggleImageSelection,
+    openPreview,
+    closePreview,
+    openExportModal,
+    closeExportModal,
+    exportWithDeckName,
+    clearHistory,
     goBack,
   } = useSentenceMining();
 
@@ -56,11 +69,19 @@ export default function Page() {
 
         {/* Tela de Input - visível apenas sem resultados */}
         {!hasResults && (
-          <TextInputSection
-            value={inputText}
-            onChange={setInputText}
-            onProcess={processText}
-          />
+          <>
+            <TextInputSection
+              value={inputText}
+              onChange={setInputText}
+              onProcess={processText}
+            />
+            
+            {/* Histórico de Exportações */}
+            <ExportHistory
+              history={exportHistory}
+              onClearHistory={clearHistory}
+            />
+          </>
         )}
 
         {/* Lista de Sentenças - visível quando processadas e sem resultados */}
@@ -73,19 +94,40 @@ export default function Page() {
         )}
 
         {/* Resultados da Mineração - visível quando há resultados */}
-        {hasResults && (
+        {hasResults && !showPreview && (
           <>
             <ResultsView
               results={results}
               selectedDefinitions={selectedDefinitions}
+              selectedImages={selectedImages}
               onDefinitionSelect={selectDefinition}
+              onToggleImage={toggleImageSelection}
               onNewMining={goBack}
             />
             <ExportPanel
-              onExport={exportToAnki}
+              onPreview={openPreview}
               disabled={isLoading}
             />
           </>
+        )}
+
+        {/* Preview dos Cards - visível quando showPreview é true */}
+        {showPreview && (
+          <CardPreview
+            cards={results.map((res, i) => ({
+              fullSentence: res.fullSentence,
+              wordToMine: res.wordToMine,
+              selectedDef:
+                res.definition && selectedDefinitions[i] !== undefined
+                  ? res.definition[selectedDefinitions[i]]
+                  : null,
+              selectedImages: res.imageMeaningUrl && selectedImages[i]
+                ? selectedImages[i].map(imgIdx => res.imageMeaningUrl![imgIdx])
+                : null
+            }))}
+            onExport={openExportModal}
+            onBack={closePreview}
+          />
         )}
 
         {/* Painel de Palavras Selecionadas - flutuante */}
@@ -97,6 +139,16 @@ export default function Page() {
 
         {/* Overlay de Loading */}
         <LoadingOverlay isLoading={isLoading} />
+
+        {/* Modal de Exportação */}
+        <ExportModal
+          isOpen={showExportModal}
+          onClose={closeExportModal}
+          onExport={exportWithDeckName}
+          cardCount={results.filter((_, i) => 
+            selectedDefinitions[i] !== undefined
+          ).length}
+        />
 
       </main>
     </div>

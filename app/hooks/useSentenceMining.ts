@@ -5,9 +5,11 @@ import {
   MinedSentence,
   SelectedWordsMap,
   SelectedDefinitionsMap,
+  SelectedImagesMap,
   ExportData,
   MiningPayload,
   ProcessedSentence,
+  ExportedCard,
 } from "@/app/types";
 import { sentenceService } from "@/app/services/sentenceService";
 
@@ -29,6 +31,10 @@ export function useSentenceMining() {
   const [isLoading, setIsLoading] = useState(false);
   const [results, setResults] = useState<MinedSentence[]>([]);
   const [selectedDefinitions, setSelectedDefinitions] = useState<SelectedDefinitionsMap>({});
+  const [selectedImages, setSelectedImages] = useState<SelectedImagesMap>({});
+  const [showPreview, setShowPreview] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportHistory, setExportHistory] = useState<ExportedCard[]>([]);
 
   // ============ Computed States ============
   const hasResults = results.length > 0;
@@ -133,6 +139,30 @@ export function useSentenceMining() {
   }, []);
 
   /**
+   * Seleciona ou desseleciona uma imagem para um resultado.
+   */
+  const toggleImageSelection = useCallback((resultIdx: number, imageIdx: number) => {
+    setSelectedImages((prev) => {
+      const currentSelection = prev[resultIdx] || [];
+      const isSelected = currentSelection.includes(imageIdx);
+      
+      if (isSelected) {
+        // Remove a imagem da seleção
+        return {
+          ...prev,
+          [resultIdx]: currentSelection.filter(idx => idx !== imageIdx)
+        };
+      } else {
+        // Adiciona a imagem à seleção
+        return {
+          ...prev,
+          [resultIdx]: [...currentSelection, imageIdx].sort()
+        };
+      }
+    });
+  }, []);
+
+  /**
    * Verifica se uma definição específica está selecionada.
    */
   const isDefinitionSelected = useCallback(
@@ -143,30 +173,48 @@ export function useSentenceMining() {
   );
 
   /**
+   * Verifica se uma imagem específica está selecionada.
+   */
+  const isImageSelected = useCallback(
+    (resultIdx: number, imageIdx: number): boolean => {
+      return (selectedImages[resultIdx] || []).includes(imageIdx);
+    },
+    [selectedImages]
+  );
+
+  /**
    * Prepara os dados finais para exportação ao Anki.
-   * Inclui apenas as definições que foram selecionadas pelo usuário.
+   * Inclui apenas as definições e imagens que foram selecionadas pelo usuário.
    */
   const prepareExportData = useCallback((): ExportData[] => {
-    return results.map((res, i) => ({
-      fullSentence: res.fullSentence,
-      wordToMine: res.wordToMine,
-      selectedDef:
-        res.definition && selectedDefinitions[i] !== undefined
-          ? res.definition[selectedDefinitions[i]]
-          : null,
-    }));
-  }, [results, selectedDefinitions]);
+    return results.map((res, i) => {
+      const selectedDef = res.definition && selectedDefinitions[i] !== undefined
+        ? res.definition[selectedDefinitions[i]]
+        : null;
+      
+      const selectedImageUrls = res.imageMeaningUrl && selectedImages[i]
+        ? selectedImages[i].map(imgIdx => res.imageMeaningUrl![imgIdx])
+        : null;
+      
+      return {
+        fullSentence: res.fullSentence,
+        wordToMine: res.wordToMine,
+        selectedDef,
+        selectedImages: selectedImageUrls
+      };
+    });
+  }, [results, selectedDefinitions, selectedImages]);
 
   /**
    * Exporta os dados selecionados para o Anki via API.
    */
-  const exportToAnki = useCallback(async () => {
+  const exportToAnki = useCallback(async (deckName?: string) => {
     const finalData = prepareExportData();
     
     setIsLoading(true);
 
     try {
-      await sentenceService.exportToAnki(finalData);
+      await sentenceService.exportToAnki(finalData, deckName);
     } catch (error) {
       console.error("Erro na exportação:", error);
       throw error;
@@ -174,6 +222,34 @@ export function useSentenceMining() {
       setIsLoading(false);
     }
   }, [prepareExportData]);
+
+  /**
+   * Abre o preview dos cards.
+   */
+  const openPreview = useCallback(() => {
+    setShowPreview(true);
+  }, []);
+
+  /**
+   * Fecha o preview dos cards.
+   */
+  const closePreview = useCallback(() => {
+    setShowPreview(false);
+  }, []);
+
+  /**
+   * Abre o modal de exportação.
+   */
+  const openExportModal = useCallback(() => {
+    setShowExportModal(true);
+  }, []);
+
+  /**
+   * Fecha o modal de exportação.
+   */
+  const closeExportModal = useCallback(() => {
+    setShowExportModal(false);
+  }, []);
 
   // ============ Handlers de Reset ============
 
@@ -183,9 +259,12 @@ export function useSentenceMining() {
   const reset = useCallback(() => {
     setResults([]);
     setSelectedDefinitions({});
+    setSelectedImages({});
     setInputText("");
     setSentences([]);
     setSelectedWords({});
+    setShowPreview(false);
+    setShowExportModal(false);
   }, []);
 
   /**
@@ -194,6 +273,39 @@ export function useSentenceMining() {
   const goBack = useCallback(() => {
     setResults([]);
     setSelectedDefinitions({});
+    setSelectedImages({});
+  }, []);
+
+  /**
+   * Exporta com nome do deck personalizado.
+   */
+  const exportWithDeckName = useCallback(async (deckName: string) => {
+    const finalData = prepareExportData();
+    
+    await exportToAnki(deckName);
+    
+    // Adicionar ao histórico
+    const newHistoryItems: ExportedCard[] = finalData.map((card, index) => ({
+      id: `${Date.now()}_${index}`,
+      exportedAt: new Date(),
+      deckName,
+      card
+    }));
+    
+    setExportHistory(prev => [...newHistoryItems, ...prev].slice(0, 50)); // Manter apenas os 50 mais recentes
+    
+    closeExportModal();
+    closePreview();
+    
+    // Retornar à tela inicial
+    reset();
+  }, [exportToAnki, closeExportModal, closePreview, prepareExportData, reset]);
+
+  /**
+   * Limpa o histórico de exportação.
+   */
+  const clearHistory = useCallback(() => {
+    setExportHistory([]);
   }, []);
 
   return {
@@ -204,6 +316,10 @@ export function useSentenceMining() {
     isLoading,
     results,
     selectedDefinitions,
+    selectedImages,
+    showPreview,
+    showExportModal,
+    exportHistory,
     
     // Estados computados
     hasResults,
@@ -224,8 +340,20 @@ export function useSentenceMining() {
     // Handlers de Resultado
     selectDefinition,
     isDefinitionSelected,
+    toggleImageSelection,
+    isImageSelected,
     exportToAnki,
     prepareExportData,
+    
+    // Handlers de Preview e Modal
+    openPreview,
+    closePreview,
+    openExportModal,
+    closeExportModal,
+    exportWithDeckName,
+    
+    // Handlers de Histórico
+    clearHistory,
     
     // Handlers de Reset
     reset,

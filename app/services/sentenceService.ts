@@ -45,12 +45,11 @@ export class SentenceService {
    * Exporta os dados finais para geração de cards no Anki.
    * 
    * @param data Array de dados prontos para exportação
+   * @param deckName Nome personalizado para o deck (opcional)
    * @throws Error se a requisição falhar
    */
 
-// Se estiver usando a Opção B do import acima:
-
-async exportToAnki(data: ExportData[]): Promise<void> {
+async exportToAnki(data: ExportData[], deckName: string = "My English Mining Deck"): Promise<void> {
   try {
     console.log("Dados recebidos para exportação:", data); // O seu print aqui
   console.log("Quantidade de itens:", data.length);
@@ -73,8 +72,8 @@ async exportToAnki(data: ExportData[]): Promise<void> {
            new Field('Answer').setOrd(1)
          ]);
 
-    // 2. Criar o Deck com um ID único para evitar sobreposição
-const deck = new Deck('1', 'My English Mining Deck');
+    // 2. Criar o Deck com nome personalizado
+const deck = new Deck(deckName, deckName);
 
   // 3. Adicionar as Notas
   data.forEach((item, index) => {
@@ -92,11 +91,21 @@ const deck = new Deck('1', 'My English Mining Deck');
     // 2. Adicionar o ID invisível no verso (Answer)
     // O Anki ignora a tag <span style="display:none"> na exibição, 
     // mas a usa para diferenciar as notas na importação.
-    const backsideWithId = `${item.selectedDef || "Sem definição"}`;
+    
+    // Construir o verso com definição e imagens
+    let backsideContent = item.selectedDef || "Sem definição";
+    
+    // Adicionar imagens selecionadas se existirem
+    if (item.selectedImages && item.selectedImages.length > 0) {
+      const imageTags = item.selectedImages
+        .map(imageUrl => `<img src="${imageUrl}" style="max-width: 300px; max-height: 200px; margin: 5px 0;">`)
+        .join('<br>');
+      backsideContent += `<br><br>${imageTags}`;
+    }
 
     note.setFieldsValue([
       highlightedSentence,
-      backsideWithId
+      backsideContent
     ]);
 
     // 3. Garantir que a nota tenha o ID único no objeto
