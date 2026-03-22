@@ -17,6 +17,7 @@
 
 ## 📖 About the Project
 
+Link here: [Autominer on Vercel](https://autominer.vercel.app/)
 **AutoMiner** is a **Sentence Mining** tool designed to accelerate language learning. It automates the process of:
 
 1. 📝 **Entering sentences** with example contexts
