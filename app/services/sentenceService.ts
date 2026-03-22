@@ -15,7 +15,7 @@ export class SentenceService {
   /** URL base da API backend */
   private readonly baseUrl: string;
 
-  constructor(baseUrl: string = "https://autominer-1j9m.onrender.com/") {
+  constructor(baseUrl: string = "https://autominer-1j9m.onrender.com") {
     this.baseUrl = baseUrl;
   }
 
